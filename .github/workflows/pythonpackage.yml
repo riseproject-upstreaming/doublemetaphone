@@ -1,6 +1,6 @@
 name: tests
 
-on: [push]
+on: [push, pull_request]
 
 jobs:
   test:
@@ -26,7 +26,6 @@ jobs:
         pip install -r requirements.txt
         pytest
   wheels:
-    if: github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags')  
     needs: test
     name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -49,6 +48,8 @@ jobs:
         CIBW_ARCHS_MACOS: x86_64 arm64 universal2
         CIBW_ARCHS_LINUX: auto aarch64 riscv64
         CIBW_SKIP: pp38-* pp39-* pp310-* pp311-* pp312-* pp313-*
+        CIBW_TEST_REQUIRES_LINUX: pytest
+        CIBW_TEST_COMMAND_LINUX: pytest {project}/tests
     - name: Build sdist
       run: |
         pip install cython wheel setuptools
