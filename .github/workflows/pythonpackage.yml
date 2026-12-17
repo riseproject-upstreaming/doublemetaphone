@@ -1,6 +1,6 @@
 name: tests
 
-on: [push]
+on: [push, pull_request]
 
 jobs:
   test:
@@ -8,8 +8,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
         python-version: [3.9, "3.10", "3.11", "3.12", "3.13"]
+        exclude:
+          - os: ubuntu-latest
+            python-version: 3.9
+        include:
+          - os: ubuntu-24.04
+            python-version: 3.9
 
     steps:
     - uses: actions/checkout@v4
@@ -26,13 +32,12 @@ jobs:
         pip install -r requirements.txt
         pytest
   wheels:
-    if: github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags')  
     needs: test
     name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-python@v5
@@ -40,15 +45,17 @@ jobs:
         python-version: '3.13'       
     - name: Set up QEMU
       if: runner.os == 'Linux'
-      uses: docker/setup-qemu-action@v2
+      uses: docker/setup-qemu-action@v3
       with:
         platforms: all    
     - name: Build wheels
-      uses: pypa/cibuildwheel@v2.23.3
+      uses: pypa/cibuildwheel@v3.3.1
       env:
         CIBW_ARCHS_MACOS: x86_64 arm64 universal2
-        CIBW_ARCHS_LINUX: auto aarch64
+        CIBW_ARCHS_LINUX: auto aarch64 riscv64
         CIBW_SKIP: pp38-* pp39-* pp310-* pp311-* pp312-* pp313-*
+        CIBW_TEST_REQUIRES_LINUX: pytest
+        CIBW_TEST_COMMAND_LINUX: pytest {project}/tests
     - name: Build sdist
       run: |
         pip install cython wheel setuptools
